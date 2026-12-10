@@ -8,13 +8,85 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 export const TABLES = ['users', 'characters', 'items', 'campaigns', 'messages', 'audit_log'] as const;
 export type TableName = (typeof TABLES)[number];
 
-export const TABLE_INFO: Record<TableName, { label: string; about: string }> = {
-  users: { label: '👤 users', about: 'Аккаунты. Пароль хранится только как хэш PBKDF2 с солью.' },
-  characters: { label: '🧙 characters', about: 'Герои пользователя: характеристики, HP, опыт, уровень.' },
-  items: { label: '🎒 items', about: 'Инвентарь. Связь с героем через character_id.' },
-  campaigns: { label: '🗺️ campaigns', about: 'Приключения: герой, мир, краткая память мастера (summary).' },
-  messages: { label: '💬 messages', about: 'Ходы игры: реплики мастера, действия игрока, броски.' },
-  audit_log: { label: '📜 audit_log', about: 'Журнал безопасности: входы, ошибки, бэкапы.' },
+export interface TableMeta {
+  icon: string;
+  title: string;
+  about: string;
+  /** Главное поле строки — заголовок карточки. */
+  titleColumn: string;
+  /** Поля, которые видны в свёрнутой карточке. */
+  summary: string[];
+  /** Экран приложения, где эту запись можно открыть. */
+  open?: (row: Record<string, unknown>) => string;
+  empty: { text: string; action?: { title: string; href: string } };
+}
+
+export const TABLE_INFO: Record<TableName, TableMeta> = {
+  users: {
+    icon: '👤', title: 'Пользователи', titleColumn: 'username',
+    about: 'Аккаунт. Пароль не хранится — только хэш PBKDF2 и соль.',
+    summary: ['password_hash', 'password_iter', 'failed_attempts'],
+    empty: { text: 'Нет записей.' },
+  },
+  characters: {
+    icon: '🧙', title: 'Герои', titleColumn: 'name',
+    about: 'Герои: характеристики, здоровье, опыт и уровень.',
+    summary: ['race_id', 'class_id', 'level', 'hp', 'max_hp', 'xp'],
+    open: (r) => `/hero/${r.id}`,
+    empty: { text: 'Героев пока нет. Создайте героя — он сразу появится здесь.', action: { title: 'Создать героя', href: '/hero/new' } },
+  },
+  items: {
+    icon: '🎒', title: 'Предметы', titleColumn: 'name',
+    about: 'Инвентарь. Каждый предмет принадлежит герою (character_id).',
+    summary: ['hero', 'qty'],
+    open: (r) => `/hero/${r.character_id}`,
+    empty: { text: 'Предметы появляются вместе с героем (стартовое снаряжение).', action: { title: 'Создать героя', href: '/hero/new' } },
+  },
+  campaigns: {
+    icon: '🗺️', title: 'Приключения', titleColumn: 'title',
+    about: 'Приключения: герой, мир и краткая память мастера (summary).',
+    summary: ['status', 'turns', 'setting'],
+    open: (r) => `/play/${r.id}`,
+    empty: { text: 'Приключений пока нет.', action: { title: 'Новое приключение', href: '/campaign/new' } },
+  },
+  messages: {
+    icon: '💬', title: 'Сообщения', titleColumn: 'content',
+    about: 'Ходы игры: реплики мастера, действия игрока и броски кубика.',
+    summary: ['role', 'campaign_id'],
+    open: (r) => `/play/${r.campaign_id}`,
+    empty: { text: 'Сообщения появятся, когда вы начнёте приключение.', action: { title: 'Новое приключение', href: '/campaign/new' } },
+  },
+  audit_log: {
+    icon: '📜', title: 'Журнал', titleColumn: 'event',
+    about: 'Журнал безопасности: входы, ошибки пароля, бэкапы.',
+    summary: ['details', 'created_at'],
+    empty: { text: 'Событий пока нет.' },
+  },
+};
+
+/** Связи между таблицами для схемы на экране (родитель → дочерние). */
+export const RELATIONS: { from: TableName; to: TableName; via: string }[] = [
+  { from: 'users', to: 'characters', via: 'user_id' },
+  { from: 'characters', to: 'items', via: 'character_id' },
+  { from: 'users', to: 'campaigns', via: 'user_id' },
+  { from: 'campaigns', to: 'messages', via: 'campaign_id' },
+  { from: 'users', to: 'audit_log', via: 'user_id' },
+];
+
+/** Подписи колонок по-русски (в скобках остаётся настоящее имя). */
+export const COLUMN_LABELS: Record<string, string> = {
+  id: 'ID', user_id: 'пользователь', username: 'логин', password_hash: 'хэш пароля', password_salt: 'соль',
+  password_iter: 'итераций PBKDF2', failed_attempts: 'неудачных входов', locked_until: 'блокировка до',
+  created_at: 'создано', updated_at: 'изменено', name: 'имя', race_id: 'раса', class_id: 'класс', level: 'уровень',
+  xp: 'опыт', hp: 'HP', max_hp: 'макс. HP', str: 'СИЛ', dex: 'ЛОВ', con: 'ТЕЛ', int: 'ИНТ', wis: 'МДР', cha: 'ХАР',
+  character_id: 'герой', hero: 'герой', qty: 'кол-во', title: 'название', setting: 'мир', status: 'статус',
+  turns: 'ходов', summary: 'память мастера', campaign_id: 'приключение', role: 'роль', content: 'текст',
+  event: 'событие', details: 'подробности',
+};
+
+/** Колонка-ссылка → таблица, на которую она указывает (для переходов по связям). */
+export const LINKS: Record<string, TableName> = {
+  user_id: 'users', character_id: 'characters', campaign_id: 'campaigns',
 };
 
 /** SQL каждого запроса показывается на экране как есть — его можно зачитать на защите. */
