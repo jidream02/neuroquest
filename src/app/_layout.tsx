@@ -40,6 +40,7 @@ function RootNavigator() {
         <Stack.Screen name="backup" options={{ title: 'Резервные копии' }} />
         <Stack.Screen name="security" options={{ title: 'Безопасность' }} />
         <Stack.Screen name="database" options={{ title: 'База данных' }} />
+        <Stack.Screen name="users" options={{ title: 'Аккаунты (users)' }} />
       </Stack.Protected>
     </Stack>
   );
