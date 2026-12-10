@@ -1,4 +1,4 @@
-import { DmResponseSchema, type DmResponse } from '../../shared/dmProtocol.ts';
+import { DmResponseSchema, type DmResponse } from './dmProtocol';
 
 const URL = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;

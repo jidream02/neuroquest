@@ -1,4 +1,4 @@
-import type { TurnRequest } from '../../shared/dmProtocol.ts';
+import type { TurnRequest } from './dmProtocol';
 
 /**
  * Системная инструкция мастеру. Главное правило: механику (броски, HP, предметы)

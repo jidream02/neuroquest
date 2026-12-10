@@ -1,0 +1,55 @@
+# Публикация веб-версии с ИИ-мастером на EAS Hosting (https://neuroquest.expo.app).
+# Компьютер не нужен: запускается сам при пуше в master или кнопкой
+# GitHub → Actions → «Deploy web» → Run workflow (работает и с телефона).
+#
+# Один раз настроить:
+#  1. expo.dev → Account settings → Access tokens → создать токен →
+#     GitHub → Settings → Secrets and variables → Actions → New secret EXPO_TOKEN.
+#  2. expo.dev → проект neuroquest → Environment variables → GEMINI_API_KEY
+#     (окружение production, видимость Secret). Ключ: aistudio.google.com.
+name: Deploy web
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Проверить, что задан EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Нет секрета EXPO_TOKEN (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Тесты и типы
+        run: |
+          npm test
+          npm run typecheck
+
+      - name: Сборка веб-версии с API-маршрутами
+        run: npx expo export -p web
+
+      - name: Публикация (ключ ИИ берётся из переменных окружения EAS)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx eas-cli@latest deploy --prod --environment production --non-interactive

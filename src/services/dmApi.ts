@@ -41,16 +41,27 @@ export async function setServerUrl(raw: string): Promise<void> {
 
 export const isCustomServerUrl = () => customUrl !== null;
 
-/** Адрес сервера: свой из профиля → EXPO_PUBLIC_API_URL → тот же компьютер, где запущен Expo. */
+/**
+ * Сервер мастера в интернете: API-маршруты веб-версии на EAS Hosting (src/app/api).
+ * Работает без компьютера — им пользуются веб-версия и установленный APK.
+ */
+export const HOSTED_API_URL = 'https://neuroquest.expo.app';
+
+/**
+ * Адрес сервера: свой из профиля → EXPO_PUBLIC_API_URL → …
+ * Web: тот же сайт (API-маршруты отдаёт тот же хостинг / dev-сервер Expo).
+ * Телефон в режиме разработки: компьютер, где запущен Expo (server/ на :8787).
+ * Установленный APK: сервер в интернете.
+ */
 export function apiBaseUrl(): string {
   if (customUrl) return customUrl;
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv) return fromEnv.replace(/\/+$/, '');
-  if (Platform.OS === 'web') return `http://${globalThis.location?.hostname ?? 'localhost'}:${PORT}`;
+  if (Platform.OS === 'web') return globalThis.location?.origin ?? HOSTED_API_URL;
   // В режиме разработки hostUri = «IP-компьютера:8081» — сервер на том же компьютере.
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
   if (host) return `http://${host}:${PORT}`;
-  return Platform.OS === 'android' ? `http://10.0.2.2:${PORT}` : `http://localhost:${PORT}`;
+  return HOSTED_API_URL;
 }
 
 // ---------- Запросы ----------
