@@ -5,8 +5,9 @@
 # Один раз настроить:
 #  1. expo.dev → Account settings → Access tokens → создать токен →
 #     GitHub → Settings → Secrets and variables → Actions → New secret EXPO_TOKEN.
-#  2. expo.dev → проект neuroquest → Environment variables → GEMINI_API_KEY
-#     (окружение production, видимость Secret). Ключ: aistudio.google.com.
+#  2. Ключ ИИ (aistudio.google.com) → там же секрет GEMINI_API_KEY.
+#     Можно вместо этого задать GEMINI_API_KEY в expo.dev → Environment variables
+#     (production, Secret) — значение из EAS важнее.
 name: Deploy web
 
 on:
@@ -49,7 +50,19 @@ jobs:
       - name: Сборка веб-версии с API-маршрутами
         run: npx expo export -p web
 
-      - name: Публикация (ключ ИИ берётся из переменных окружения EAS)
+      # .env попадает только в серверную часть (API-маршруты), не в код сайта:
+      # в браузер уходят лишь переменные EXPO_PUBLIC_*. Файл не коммитится.
+      - name: Ключ ИИ для API-маршрутов
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
+          else
+            echo "::warning::Нет секрета GEMINI_API_KEY — если его нет и в expo.dev, мастер будет офлайн"
+          fi
+
+      - name: Публикация
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx eas-cli@latest deploy --prod --environment production --non-interactive

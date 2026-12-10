@@ -28,10 +28,10 @@
 Настройка (всё делается в браузере, хватит телефона):
 
 1. https://aistudio.google.com → **Get API key** (бесплатно).
-2. https://expo.dev → проект **neuroquest** → **Environment variables** → добавить
-   `GEMINI_API_KEY`, окружение **production**, видимость **Secret**.
-3. https://expo.dev → **Account settings → Access tokens** → создать токен →
-   GitHub → репозиторий → **Settings → Secrets and variables → Actions** → секрет `EXPO_TOKEN`.
+2. https://expo.dev → **Account settings → Access tokens** → создать токен.
+3. GitHub → репозиторий → **Settings → Secrets and variables → Actions** → два секрета:
+   `EXPO_TOKEN` (токен Expo) и `GEMINI_API_KEY` (ключ Gemini).
+   Ключ можно хранить и в expo.dev → Environment variables (production, Secret).
 4. GitHub → **Actions → Deploy web → Run workflow**. Публикация занимает несколько минут
    и потом повторяется сама при каждом пуше в `master`.
 5. Проверка: https://neuroquest.expo.app/api/health должен вернуть `"ai":true`,
