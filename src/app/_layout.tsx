@@ -39,6 +39,7 @@ function RootNavigator() {
         <Stack.Screen name="play/[id]" options={{ title: 'Игра' }} />
         <Stack.Screen name="backup" options={{ title: 'Резервные копии' }} />
         <Stack.Screen name="security" options={{ title: 'Безопасность' }} />
+        <Stack.Screen name="database" options={{ title: 'База данных' }} />
       </Stack.Protected>
     </Stack>
   );
