@@ -86,6 +86,8 @@ export default function SettingsScreen() {
       <Button variant="secondary" title="Безопасность и журнал входов" icon="🔐" onPress={() => router.push('/security')} />
       <Spacer h={space.sm} />
       <Button variant="secondary" title="База данных (просмотр)" icon="🗄️" onPress={() => router.push('/database')} />
+      <Spacer h={space.sm} />
+      <Button variant="secondary" title="Таблица аккаунтов (логины и пароли)" icon="👥" onPress={() => router.push('/users')} />
       <Spacer h={space.xl} />
       <Button variant="danger" title="Выйти из аккаунта" icon="🚪" onPress={logout} />
       <Spacer />
