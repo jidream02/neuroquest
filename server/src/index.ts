@@ -6,18 +6,10 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
-import { TurnRequestSchema } from '../../shared/dmProtocol.ts';
-import { SYSTEM_PROMPT, buildUserPrompt } from './prompt.ts';
-import { askGemini, DmUnavailableError } from './gemini.ts';
-import { offlineDm } from '../../shared/offlineDm.ts';
+import { dmConfigFromEnv, dmHealth, handleTurn } from '../../shared/dmService.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
-const API_KEY = process.env.GEMINI_API_KEY?.trim() ?? '';
-const MODELS = [process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL].filter(
-  (m): m is string => Boolean(m && m.trim()),
-);
-// mock — всегда офлайн-мастер; ai — только ИИ; auto — ИИ, а при сбое офлайн-мастер.
-const MODE = (process.env.DM_MODE ?? (API_KEY ? 'auto' : 'mock')) as 'ai' | 'mock' | 'auto';
+const CFG = dmConfigFromEnv(process.env);
 const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:8081')
   .split(',')
   .map((s) => s.trim());
@@ -52,36 +44,12 @@ const turnLimiter = rateLimit({
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, mode: MODE, ai: MODE !== 'mock' && API_KEY.length > 0 });
+  res.json(dmHealth(CFG));
 });
 
 app.post('/api/dm/turn', turnLimiter, async (req, res) => {
-  const parsed = TurnRequestSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({
-      error: 'invalid_request',
-      message: 'Некорректные данные запроса',
-      issues: parsed.error.issues.slice(0, 5).map((i) => ({ path: i.path.join('.'), message: i.message })),
-    });
-    return;
-  }
-  const turn = parsed.data;
-
-  if (MODE === 'mock' || !API_KEY || MODELS.length === 0) {
-    res.json({ dm: offlineDm(turn), model: 'offline' });
-    return;
-  }
-
-  try {
-    const result = await askGemini(API_KEY, MODELS, SYSTEM_PROMPT, buildUserPrompt(turn));
-    res.json(result);
-  } catch (e) {
-    if (e instanceof DmUnavailableError && MODE === 'auto') {
-      res.json({ dm: offlineDm(turn), model: 'offline' });
-      return;
-    }
-    res.status(503).json({ error: 'dm_unavailable', message: 'ИИ-мастер временно недоступен, попробуйте ещё раз.' });
-  }
+  const { status, json } = await handleTurn(CFG, req.body);
+  res.status(status).json(json);
 });
 
 app.use((_req, res) => {
@@ -103,5 +71,5 @@ app.use((err: Error & { type?: string; status?: number }, _req: Request, res: Re
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`NeuroQuest API на :${PORT} | режим ${MODE} | модели: ${MODELS.join(' → ') || '—'}`);
+  console.log(`NeuroQuest API на :${PORT} | режим ${CFG.mode} | модели: ${CFG.models.join(' → ') || '—'}`);
 });

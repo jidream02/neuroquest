@@ -71,7 +71,7 @@ export default function SettingsScreen() {
           autoCapitalize="none"
           keyboardType="url"
           maxLength={200}
-          placeholder="http://192.168.1.10:8787"
+          placeholder="https://neuroquest.expo.app"
           error={urlError}
         />
         <Row>
